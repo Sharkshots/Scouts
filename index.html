@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src 'self' data: blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com; form-action 'none'; base-uri 'none'; object-src 'none'; worker-src 'none'; manifest-src 'none'">
-<meta name="referrer" content="no-referrer">
+<meta name="referrer" content="strict-origin">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Scout Passport</title>
 <meta name="description" content="Pin every scout you meet, from all 176 Scout nations. Log events, collect stamps, unlock awards, track trades.">
@@ -1103,6 +1103,28 @@ h1,h2,h3{font-family:"Bricolage Grotesque",system-ui,sans-serif;margin:0;letter-
 .menu .who{padding:8px 12px 10px;border-bottom:1px dashed var(--line);margin-bottom:4px;font-size:13px;color:var(--muted)}
 .menu .who b{display:block;color:var(--text);font-size:15px}
 
+/* ===== passport shelf (one account, many passports) ===== */
+.shelf{display:flex;gap:10px;align-items:stretch;overflow-x:auto;padding:14px 22px 0;scrollbar-width:thin}
+.book{flex:none;position:relative;display:flex;align-items:center;gap:9px;min-width:150px;max-width:240px;padding:9px 14px 9px 18px;border:none;border-radius:6px 14px 14px 6px;
+  background:var(--bc,#157a3c);color:#fff;text-align:left;box-shadow:0 4px 0 rgba(0,0,0,.18),var(--shadow);transition:transform .15s,opacity .15s;opacity:.72}
+.book::before{content:"";position:absolute;left:6px;top:6px;bottom:6px;width:2px;border-radius:2px;background:rgba(255,255,255,.35)}
+.book:hover{opacity:.92;transform:translateY(-2px)}
+.book.on{opacity:1;transform:translateY(-3px);box-shadow:0 5px 0 rgba(0,0,0,.22),0 0 0 3px #fff,0 0 0 5px var(--bc,#157a3c)}
+.book .bi{font-size:22px;line-height:1}
+.book b{display:block;font:800 14px/1.15 "Bricolage Grotesque",sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:160px}
+.book small{display:block;font-size:11.5px;opacity:.85;font-weight:700}
+.book .edit{margin-left:auto;font-size:13px;opacity:.85;padding:2px 4px;border-radius:6px}
+.book .edit:hover{background:rgba(255,255,255,.2)}
+.book.all{--bc:linear-gradient(135deg,#ff8a00,#ff4d6d 35%,#8b5cf6 65%,#1fa8f5)}
+.book.add{background:#fff;color:var(--green);border:2px dashed var(--line);box-shadow:none;opacity:1;min-width:auto;font-weight:800;padding:9px 16px}
+.book.add:hover{border-color:var(--green)}
+.swatches{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 10px}
+.swatches button{width:34px;height:34px;border-radius:10px;border:2px solid transparent;background:#fff;font-size:18px;display:grid;place-items:center;padding:0}
+.swatches.col button{border:3px solid #fff;box-shadow:0 0 0 1.5px var(--line)}
+.swatches button.on{border-color:var(--text)!important}
+.shared-note{background:#f3eeff;border:1.5px dashed #c9b6ff;color:#4b2d9c;border-radius:12px;padding:8px 12px;font-size:13px;font-weight:600;margin:0 0 12px}
+@media (max-width:520px){ .shelf{padding:10px 12px 0} .book{min-width:130px} }
+
 /* ===== top row: ID page + stickers + rank patch ===== */
 .stats{display:grid;grid-template-columns:minmax(0,1.55fr) repeat(3,minmax(0,.62fr)) minmax(0,1.15fr);gap:14px;padding:16px 22px;align-items:stretch}
 .idpage{position:relative;overflow:hidden;border-radius:var(--r);padding:14px 16px 10px;display:grid;grid-template-columns:86px 1fr;gap:4px 14px;
@@ -1484,10 +1506,11 @@ main.shake{animation:shake .38s}
   <button id="mOut">🚪 Log out</button>
 </div>
 
+<nav class="shelf" id="shelf" hidden aria-label="Your passports"></nav>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="ink"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.2"/></filter></svg>
 <section class="stats">
   <div class="idpage" id="idPage">
-    <div class="idhead"><span>🌍 World Scouting · Passport</span><span><span id="idNo">SP · — — —</span> <span class="flipme" title="Flip">↻</span></span></div>
+    <div class="idhead"><span id="idBook">🌍 World Scouting · Passport</span><span><span id="idNo">SP · — — —</span> <span class="flipme" title="Flip">↻</span></span></div>
     <div class="idphoto" id="idPhoto"><span id="idInit">?</span><span class="idflag" id="idFlag">🏳️</span></div>
     <div class="idfields" id="idFields"></div>
     <div class="mrz" id="idMrz"></div>
@@ -1633,7 +1656,10 @@ main.shake{animation:shake .38s}
       <label class="f"><span>Date met</span><input id="pDate" type="date"></label>
       <label class="f"><span>Where you met</span><input id="pWhere" maxlength="80" placeholder="Subcamp, activity, food line…"></label>
     </div>
-    <label class="f"><span>🎪 Event</span><input id="pEvent" list="eventList" maxlength="80" placeholder="e.g. 26th World Scout Jamboree 2027 (Poland)"></label>
+    <div class="row2">
+      <label class="f"><span>🎪 Event</span><input id="pEvent" list="eventList" maxlength="80" placeholder="e.g. 26th World Scout Jamboree 2027 (Poland)"></label>
+      <label class="f"><span>📘 Passport</span><select id="pBook"></select></label>
+    </div>
     <label class="bestie"><input type="checkbox" id="pBest"> ⭐ Best friend — someone you're definitely staying in touch with</label>
     <div class="sec">Stay in touch</div>
     <div class="row2">
@@ -1680,6 +1706,27 @@ main.shake{animation:shake .38s}
       <span class="spacer"></span>
       <button type="button" class="btn ghost" data-close>Cancel</button>
       <button type="submit" class="btn primary">Save trade</button>
+    </div>
+  </form>
+</div>
+
+<!-- passport (book) editor -->
+<div class="modal" id="bookModal" hidden>
+  <form class="sheet" id="bookForm" autocomplete="off">
+    <h2 id="bkTitle">New passport</h2>
+    <p class="lead">Keep a separate passport for a big event (like WSJ 2027) and one for everything else. Your awards and rank count all of them together.</p>
+    <label class="f"><span>Name *</span><input id="bkName" maxlength="40" placeholder="e.g. WSJ 2027, Summer camps, Moot 2029"></label>
+    <div class="sec">Cover icon</div>
+    <div class="swatches" id="bkIcons"></div>
+    <div class="sec">Cover colour</div>
+    <div class="swatches col" id="bkColors"></div>
+    <label class="f"><span>Default event (optional — filled in when you log a scout here)</span><input id="bkEvent" list="eventList" maxlength="80" placeholder="e.g. 26th World Scout Jamboree 2027 (Poland)"></label>
+    <p class="err" id="bkErr"></p>
+    <div class="actions">
+      <button type="button" class="btn danger" id="bkDelete" hidden>Delete</button>
+      <span class="spacer"></span>
+      <button type="button" class="btn ghost" data-close>Cancel</button>
+      <button type="submit" class="btn primary">Save passport</button>
     </div>
   </form>
 </div>
@@ -1808,8 +1855,27 @@ const RANKS = [
   [1400,"🌍","Globetrotter"],[2200,"✈️","Ambassador"],[3200,"🤝","World Citizen"],[4500,"🏆","Scouting Legend"]
 ];
 
-const state = { user: null, profile: null, people: [], trades: [], wish: [], quests: {}, qpick: {}, unlocked: {}, features: [], byKey: new Map(), byName: new Map(),
+const state = { user: null, profile: null, allP: [], allT: [], books: [], book: "all", wish: [], quests: {}, qpick: {}, unlocked: {}, features: [], byKey: new Map(), byName: new Map(),
   key: null, stay: false, cloudOn: false, updated: 0, remoteVersion: 0, gone: {}, cloudStatus: '', selected: null, search: "", filter: "all", tradeCat: "all", tab: "scouts", editing: null, editingTrade: null, photo: null, tagSel: new Set() };
+
+/* ---------- passports: one account can hold many; state.people/state.trades show the open one ---------- */
+const BOOK_COLORS = ["#157a3c", "#c2185b", "#1d4e89", "#7b3fe4", "#0e8f8a", "#e0601c", "#b8860b", "#3d3d3d"];
+const BOOK_ICONS = ["🌍", "🇵🇱", "📘", "⛺", "🏕️", "🎪", "⚜️", "🔥", "🛶", "🏔️", "🌲", "✈️", "⭐"];
+const DEFAULT_BOOKS = () => [
+  { id: "main", name: "Scout Passport", icon: "🌍", color: "#157a3c", event: "", created: 1, edited: 0 },
+  { id: "wsj27", name: "WSJ 2027", icon: "🇵🇱", color: "#c2185b", event: "26th World Scout Jamboree 2027 (Poland)", created: 2, edited: 0 }
+];
+const bookById = id => state.books.find(b => b.id === id);
+const bookOf = x => (x && bookById(x.book)) ? x.book : (state.books[0] ? state.books[0].id : "main");
+const addBook = () => state.book === "all" || !bookById(state.book) ? (state.books[0] ? state.books[0].id : "main") : state.book;
+const inView = x => state.book === "all" || bookOf(x) === state.book;
+Object.defineProperty(state, "people", { get(){ return state.allP.filter(inView); }, set(v){ state.allP = v; } });
+Object.defineProperty(state, "trades", { get(){ return state.allT.filter(inView); }, set(v){ state.allT = v; } });
+function cleanBook(b){
+  const str2 = (v, n) => String(v || "").slice(0, n);
+  return { id: /^[A-Za-z0-9_-]{1,40}$/.test(b.id) ? b.id : newId("b"), name: str2(b.name, 40) || "Passport", icon: BOOK_ICONS.includes(b.icon) ? b.icon : "🌍",
+    color: BOOK_COLORS.includes(b.color) ? b.color : BOOK_COLORS[0], event: str2(b.event, 80), created: Number(b.created) || Date.now(), edited: Number(b.edited) || 0 };
+}
 
 /* ---------- secure storage ----------
    Each account's data is encrypted with AES-256-GCM. The key is made from the password with PBKDF2-SHA256
@@ -1886,7 +1952,7 @@ async function oldHash(pw, salt){ // only used to upgrade accounts made by the o
   catch(e){ let h = 2166136261; for(let i = 0; i < text.length; i++){ h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); } return "f1:" + (h >>> 0).toString(16); }
 }
 function snapshot(){
-  return { v: 4, updated: state.updated || 0, gone: state.gone, profile: state.profile, people: state.people, trades: state.trades, wish: state.wish, quests: state.quests, qpick: state.qpick, unlocked: state.unlocked };
+  return { v: 4, updated: state.updated || 0, gone: state.gone, profile: state.profile, books: state.books, people: state.allP, trades: state.allT, wish: state.wish, quests: state.quests, qpick: state.qpick, unlocked: state.unlocked };
 }
 async function createAccount(u, pw, data, created){
   const salt = crypto.getRandomValues(new Uint8Array(16));
@@ -1958,17 +2024,41 @@ function loadUser(u, d){
   state.updated = Number(d.updated) || 0;
   state.gone = d.gone && typeof d.gone === "object" ? d.gone : {};
   let migrated = false;
-  state.people.forEach(p => {
-    if(p.trade){ state.trades.push({ id: newId("t"), gave: "", got: p.trade, cat: TRADE_CATS[0], with: p.id, country: p.country, date: p.date || "", created: p.created || Date.now() }); delete p.trade; migrated = true; }
+  state.books = Array.isArray(d.books) ? d.books.filter(b => b && b.id && !state.gone[b.id]).map(cleanBook) : [];
+  if(!state.books.length){
+    // first time with passports: make the two starter passports and sort old scouts into them by event
+    state.books = DEFAULT_BOOKS().filter(b => !state.gone[b.id]);
+    if(!state.books.length) state.books = [{ ...DEFAULT_BOOKS()[0], id: newId("b") }];
+    migrated = true;
+  }
+  if(!state.profile.bookMig){
+    const w = bookById("wsj27");
+    state.allP.forEach(p => { if(!p.book) p.book = w && p.event === WSJ27 ? "wsj27" : state.books[0].id; });
+    state.allT.forEach(t => { if(!t.book){ const who = t.with && state.allP.find(p => p.id === t.with); t.book = who ? who.book : state.books[0].id; } });
+    state.profile.bookMig = 1; migrated = true;
+  }
+  // safety net: if a scout points at a passport we don't have (e.g. an old copy of the app saved over the list), bring that passport back instead of losing track of it
+  const known = new Set(state.books.map(b => b.id));
+  [...state.allP, ...state.allT].forEach(x => {
+    if(x.book && !known.has(x.book) && !state.gone[x.book] && /^[A-Za-z0-9_-]{1,40}$/.test(x.book) && state.books.length < 20){
+      const def = DEFAULT_BOOKS().find(b => b.id === x.book);
+      state.books.push(def || { id: x.book, name: "Recovered passport", icon: "📘", color: BOOK_COLORS[state.books.length % BOOK_COLORS.length], event: "", created: Date.now(), edited: 0 });
+      known.add(x.book); migrated = true;
+    }
+  });
+  let savedBook = ""; try { savedBook = localStorage.getItem("jp:book:" + u) || ""; } catch(e){}
+  state.book = savedBook === "all" || bookById(savedBook) ? savedBook : state.books[0].id;
+  state.allP.forEach(p => {
+    if(p.trade){ state.allT.push({ id: newId("t"), gave: "", got: p.trade, cat: TRADE_CATS[0], with: p.id, country: p.country, date: p.date || "", created: p.created || Date.now() }); delete p.trade; migrated = true; }
     if(!Array.isArray(p.tags)) p.tags = [];
   });
   if(!state.profile.issued){ state.profile.issued = Date.now(); migrated = true; }
   if(!state.profile.evMig){
-    state.people.forEach(p => { if(!p.event) p.event = WSJ27; });
+    state.allP.forEach(p => { if(!p.event) p.event = WSJ27; });
     state.profile.evMig = 1; migrated = true;
   }
   state.unlocked = d.unlocked && typeof d.unlocked === "object" ? d.unlocked : {};
-  for(const a of ACHIEVEMENTS) if(!state.unlocked[a.id] && a.test(stats())){ state.unlocked[a.id] = Date.now(); migrated = true; }
+  { const sa = statsAll(); for(const a of ACHIEVEMENTS) if(!state.unlocked[a.id] && a.test(sa)){ state.unlocked[a.id] = Date.now(); migrated = true; } }
   if(migrated) save(false);
   state.selected = null; state.filter = "all"; state.search = ""; $("#search").value = "";
   showCountryView(false);
@@ -1985,10 +2075,10 @@ async function startSession(u, key, d, stay){
   try { if(navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch(e){}
 }
 function wipeState(){
-  state.user = null; state.key = null; state.stay = false; state.profile = null; state.people = []; state.trades = []; state.wish = [];
+  state.user = null; state.key = null; state.stay = false; state.profile = null; state.allP = []; state.allT = []; state.books = []; state.book = "all"; state.wish = [];
   state.quests = {}; state.qpick = {}; state.unlocked = {}; state.selected = null; lastRank = null;
   state.cloudOn = false; state.updated = 0; state.remoteVersion = 0; state.gone = {}; clearTimeout(pushTimer); setCloud("");
-  ["#personModal", "#profileModal", "#backupModal", "#tradeModal", "#confirmModal"].forEach(id => $(id).hidden = true);
+  ["#personModal", "#profileModal", "#backupModal", "#tradeModal", "#confirmModal", "#bookModal"].forEach(id => $(id).hidden = true);
   showCountryView(false); render();
 }
 /* auto-lock after a while with no activity (unless "stay signed in" is on) */
@@ -2154,6 +2244,7 @@ function mergeData(local, remote){
   return {
     v: 4, updated: Date.now(),
     profile: localNewer ? local.profile : remote.profile,
+    books: (() => { const b = pick(local.books, remote.books); return b.length ? b : (local.books || remote.books || []); })(),
     people: pick(local.people, remote.people),
     trades: pick(local.trades, remote.trades),
     wish: [...new Set([...(remote.wish || []), ...(local.wish || [])])],
@@ -2187,7 +2278,7 @@ async function syncNow(pw){
       }
       if(state.user !== u) return;
       const localChanged = (state.updated || 0) !== (state.remoteVersion || 0) && (state.updated || 0) > 0;
-      const before = state.people.length + state.trades.length;
+      const before = state.allP.length + state.allT.length;
       const data = localChanged ? mergeData(snapshot(), rd) : { ...rd, updated: remote.updated };
       const keepTab = state.tab;
       loadUser(u, data);
@@ -2195,7 +2286,7 @@ async function syncNow(pw){
       await setRemoteVersion(u, remote.updated);
       await save(false);
       if(keepTab !== state.tab) setTab(keepTab);
-      if(state.people.length + state.trades.length !== before) toast("☁️ Got your latest changes from another device");
+      if(state.allP.length + state.allT.length !== before) toast("☁️ Got your latest changes from another device");
     }
     if(!meta || state.updated !== state.remoteVersion){
       const acct = (await getAccounts())[u];
@@ -2354,32 +2445,34 @@ const confetti = (() => {
 })();
 
 /* ---------- stats, XP, achievements ---------- */
+function statsAll(){ const b = state.book; state.book = "all"; try { return stats(); } finally { state.book = b; } }
 function stats(){
+  const P = state.people, T = state.trades;
   const byC = new Map();
-  for(const p of state.people){ if(!state.byKey.has(p.country)) continue; if(!byC.has(p.country)) byC.set(p.country, []); byC.get(p.country).push(p); }
+  for(const p of P){ if(!state.byKey.has(p.country)) continue; if(!byC.has(p.country)) byC.set(p.country, []); byC.get(p.country).push(p); }
   const conts = new Set([...byC.keys()].map(k => CONT_OF[k]));
   const hellos = new Map();
-  state.people.forEach(p => { if(p.hello){ const k = p.hello.trim().toLowerCase(); if(!hellos.has(k)) hellos.set(k, p); } });
-  const perDay = {}; state.people.forEach(p => { if(p.date) perDay[p.date] = (perDay[p.date] || 0) + 1; });
+  P.forEach(p => { if(p.hello){ const k = p.hello.trim().toLowerCase(); if(!hellos.has(k)) hellos.set(k, p); } });
+  const perDay = {}; P.forEach(p => { if(p.date) perDay[p.date] = (perDay[p.date] || 0) + 1; });
   let far = null, farD = -1, from = null;
   const home = state.profile && state.profile.home;
   if(home && state.byKey.has(home)) from = state.byKey.get(home).feature.anchor;
   if(from) for(const k of byC.keys()){ const d = d3.geoDistance(from, state.byKey.get(k).feature.anchor) * 6371; if(d > farD){ farD = d; far = k; } }
   return {
-    byC, people: state.people.length, countries: byC.size, conts, hellos, perDay, far, farD: Math.round(farD),
-    trades: state.trades.length, photos: state.people.filter(p => p.photo).length,
-    socials: state.people.filter(p => p.insta || p.snap || p.contact).length,
-    besties: state.people.filter(p => p.best).length,
+    byC, people: P.length, countries: byC.size, conts, hellos, perDay, far, farD: Math.round(farD),
+    trades: T.length, photos: P.filter(p => p.photo).length,
+    socials: P.filter(p => p.insta || p.snap || p.contact).length,
+    besties: P.filter(p => p.best).length,
     islands: [...byC.keys()].filter(k => ISLANDS.has(k)).length,
     tiny: [...byC.keys()].some(k => TINY.has(k)),
     squad: Math.max(0, ...[...byC.values()].map(a => a.length)),
     maxDay: Math.max(0, ...Object.values(perDay)),
     poland: byC.has("PL"),
     scoutN: [...byC.keys()].filter(k => state.byKey.get(k).wosm).length,
-    events: new Set(state.people.map(p => (p.event || "").trim()).filter(Boolean)).size,
-    bestEvent: Math.max(0, ...Object.values(state.people.reduce((m, p) => { if(p.event){ (m[p.event] = m[p.event] || new Set()).add(p.country); } return m; }, {})).map(x => x.size)),
+    events: new Set(P.map(p => (p.event || "").trim()).filter(Boolean)).size,
+    bestEvent: Math.max(0, ...Object.values(P.reduce((m, p) => { if(p.event){ (m[p.event] = m[p.event] || new Set()).add(p.country); } return m; }, {})).map(x => x.size)),
     homeMet: !!(home && byC.has(home)),
-    tagged: state.people.reduce((n, p) => n + (p.tags ? p.tags.length : 0), 0)
+    tagged: P.reduce((n, p) => n + (p.tags ? p.tags.length : 0), 0)
   };
 }
 const ACHIEVEMENTS = [
@@ -2422,7 +2515,7 @@ function rankOf(xp){
   return { cur: RANKS[i], next: RANKS[i + 1] || null };
 }
 function checkAwards(){
-  const s = stats(), fresh = [];
+  const s = statsAll(), fresh = [];
   for(const a of ACHIEVEMENTS) if(!state.unlocked[a.id] && a.test(s)){ state.unlocked[a.id] = Date.now(); fresh.push(a); }
   if(!fresh.length) return false;
   save(); confetti();
@@ -2830,18 +2923,18 @@ $("#tradeForm").addEventListener("submit", e => {
     const c = resolveCountry($("#tCountry").value); if(!c) return $("#tErr").textContent = "Pick a Scout nation from the list (or leave it blank).";
     country = c.key;
   }
-  const prev = state.editingTrade ? state.trades.find(x => x.id === state.editingTrade) : null;
-  const t = { id: prev ? prev.id : newId("t"), gave: $("#tGave").value.trim(), got, cat: $("#tCat").value, with: who ? who.id : "", country,
+  const prev = state.editingTrade ? state.allT.find(x => x.id === state.editingTrade) : null;
+  const t = { book: prev ? bookOf(prev) : who ? bookOf(who) : addBook(), id: prev ? prev.id : newId("t"), gave: $("#tGave").value.trim(), got, cat: $("#tCat").value, with: who ? who.id : "", country,
     date: $("#tDate").value || "", created: prev ? prev.created : Date.now(), edited: Date.now() };
-  if(prev) state.trades[state.trades.indexOf(prev)] = t; else state.trades.push(t);
+  if(prev) state.allT[state.allT.indexOf(prev)] = t; else state.allT.push(t);
   save(); close("#tradeModal");
   toast(prev ? "Trade saved" : `🔁 Logged: ${got}`);
   checkAwards(); render();
 });
 $("#tDelete").onclick = () => {
-  const t = state.trades.find(x => x.id === state.editingTrade); if(!t) return;
-  state.trades = state.trades.filter(x => x !== t); state.gone[t.id] = Date.now(); save(); render(); close("#tradeModal");
-  toast("Trade removed", "Undo", () => { delete state.gone[t.id]; t.edited = Date.now(); state.trades.push(t); save(); render(); });
+  const t = state.allT.find(x => x.id === state.editingTrade); if(!t) return;
+  state.allT = state.allT.filter(x => x !== t); state.gone[t.id] = Date.now(); save(); render(); close("#tradeModal");
+  toast("Trade removed", "Undo", () => { delete state.gone[t.id]; t.edited = Date.now(); state.allT.push(t); save(); render(); });
 };
 
 /* ---------- awards pane ---------- */
@@ -2851,9 +2944,10 @@ function renderAwards(s){
   const days = Object.keys(s.perDay).sort().slice(-10);
   const maxD = Math.max(1, ...days.map(d => s.perDay[d]));
   const topC = [...s.byC.entries()].sort((a, b) => b[1].length - a[1].length)[0];
-  const langs = new Set(state.people.map(p => (p.lang || "").trim().toLowerCase()).filter(Boolean));
+  const langs = new Set(state.allP.map(p => (p.lang || "").trim().toLowerCase()).filter(Boolean));
   const home = state.profile && state.profile.home && state.byKey.has(state.profile.home) ? cname(state.profile.home) : "";
-  $("#awards").innerHTML = `
+  const shared = state.books.length > 1 ? `<div class="shared-note">🏅 Awards and rank count every passport together (${state.books.map(b => b.icon).join(" ")}).</div>` : "";
+  $("#awards").innerHTML = shared + `
     <div class="box" style="display:flex;gap:14px;align-items:center">
       <span style="font-size:44px">${cur[1]}</span>
       <div style="flex:1;min-width:0"><h3 style="font-size:20px;margin:0">${esc(cur[2])}</h3>
@@ -2864,7 +2958,7 @@ function renderAwards(s){
       ${ACHIEVEMENTS.map(a => `<div class="ach ${state.unlocked[a.id] ? "" : "lock"}"><span class="ai">${a.i}</span><span><b>${esc(a.t)}</b><small>${esc(a.d)}</small></span></div>`).join("")}
     </div></div>
     ${s.events ? `<div class="box"><h3>🎪 Events · ${s.events}</h3>
-      ${Object.entries(state.people.reduce((m, p) => { if(p.event){ const e = m[p.event] = m[p.event] || { n: 0, c: new Set() }; e.n++; e.c.add(p.country); } return m; }, {}))
+      ${Object.entries(state.allP.reduce((m, p) => { if(p.event){ const e = m[p.event] = m[p.event] || { n: 0, c: new Set() }; e.n++; e.c.add(p.country); } return m; }, {}))
         .sort((a, b) => b[1].n - a[1].n).map(([e, v]) => `<div class="cont" style="grid-template-columns:1fr auto"><span>${esc(e)}</span><span>${v.n} scouts · ${v.c.size} countries</span></div>`).join("")}
     </div>` : ""}
     <div class="box"><h3>🌐 Continents · ${s.conts.size} / 6</h3>
@@ -2891,7 +2985,7 @@ $("#idPage").onclick = () => {
   if(!state.user) return showAuth();
   const el = $("#idPage"); sfx("flip");
   el.classList.add("flipping");
-  setTimeout(() => { state.idBack = !state.idBack; renderId(stats()); el.classList.remove("flipping"); }, 170);
+  setTimeout(() => { state.idBack = !state.idBack; renderId(stats(), statsAll()); el.classList.remove("flipping"); }, 170);
 };
 function countTo(el, to){
   const from = Number(el.dataset.v || 0); el.dataset.v = to;
@@ -2901,8 +2995,9 @@ function countTo(el, to){
   requestAnimationFrame(step);
 }
 function mrzText(t){ return String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, "<"); }
-function renderId(s){
-  const prof = state.profile;
+function renderId(s, sa){
+  const prof = state.profile, bk = bookById(state.book);
+  $("#idBook").textContent = !state.user ? "🌍 World Scouting · Passport" : state.book === "all" ? "📚 All passports" : `${bk ? bk.icon + " " + bk.name : "Passport"}`;
   if(!state.user || !prof){
     $("#idNo").textContent = "SP · — — —"; $("#idInit").textContent = "?"; $("#idFlag").textContent = "🏳️";
     $("#idFields").innerHTML = `<div class="idempty"><b>Not issued yet</b>Create your account to get your Scout Passport.</div>`;
@@ -2913,7 +3008,7 @@ function renderId(s){
   if(state.idBack){
     const evc = {}; state.people.forEach(p => { if(p.event) evc[p.event] = (evc[p.event] || 0) + 1; });
     const top = Object.entries(evc).sort((a, b) => b[1] - a[1])[0];
-    const { cur } = rankOf(xpOf(s));
+    const { cur } = rankOf(xpOf(sa || s));
     $("#idNo").textContent = "VISA PAGE ↻";
     $("#idInit").textContent = cur[1]; $("#idFlag").textContent = "⚜️";
     $("#idFields").innerHTML = `
@@ -2946,13 +3041,14 @@ function render(){
   const prof = state.profile;
   $("#acctName").textContent = prof ? prof.name : "Sign in";
   $("#av").textContent = prof ? initials(prof.name) : "?";
-  const s = stats();
-  renderId(s);
+  const s = stats(), sa = state.book === "all" ? s : statsAll();
+  renderShelf();
+  renderId(s, sa);
   countTo($("#sPeople"), s.people);
   countTo($("#sCountries"), s.countries);
   $("#sWorld").textContent = `${s.conts.size} / 6`;
   $("#sBar").style.width = Math.min(100, s.conts.size / 6 * 100) + "%";
-  const xp = state.user ? xpOf(s) : 0, { cur, next } = rankOf(xp);
+  const xp = state.user ? xpOf(sa) : 0, { cur, next } = rankOf(xp);
   $("#rMedal").textContent = cur[1]; $("#rName").textContent = cur[2];
   $("#rXp").textContent = `${xp.toLocaleString()} XP`;
   $("#rNext").textContent = next ? `${(next[0] - xp).toLocaleString()} to ${next[2]}` : "max rank!";
@@ -2963,7 +3059,7 @@ function render(){
   if(state.tab === "scouts") renderScouts(s);
   else if(state.tab === "stamps") renderStamps(s);
   else if(state.tab === "trades") renderTrades();
-  else renderAwards(s);
+  else renderAwards(sa);
   paintMap();
 }
 
@@ -2979,7 +3075,7 @@ renderCountdown(); setInterval(renderCountdown, 60000);
 const open = id => { $(id).hidden = false; }, close = id => { $(id).hidden = true; };
 document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", () => b.closest(".modal").hidden = true));
 document.querySelectorAll(".modal").forEach(m => m.addEventListener("mousedown", e => { if(e.target === m && m.id !== "authModal" && m.id !== "confirmModal") m.hidden = true; }));
-document.addEventListener("keydown", e => { if(e.key === "Escape") ["#personModal","#profileModal","#backupModal","#tradeModal","#securityModal","#friendModal"].forEach(close); });
+document.addEventListener("keydown", e => { if(e.key === "Escape") ["#personModal","#profileModal","#backupModal","#tradeModal","#securityModal","#friendModal","#bookModal"].forEach(close); });
 
 /* auth */
 function pwStrength(pw){
@@ -3152,7 +3248,7 @@ $("#prDelete").onclick = async () => {
     if(!cur) { $("#prCur").focus(); return $("#prErr").textContent = "Type your current password above to delete your account (it's also deleted from the cloud)."; }
     try { await unlockAccount(state.user, cur); await cloud.signIn(state.user, cur); } catch(ex){ return $("#prErr").textContent = ex.message; }
   }
-  if(!(await confirmBox("Delete account?", `This permanently erases @${state.user}, ${state.people.length} scouts and ${state.trades.length} trades${state.cloudOn ? " from this device and the cloud" : " from this device"}. Download a backup first if you might want it back.`, "Delete forever"))) return;
+  if(!(await confirmBox("Delete account?", `This permanently erases @${state.user}, all ${state.books.length} passports, ${state.allP.length} scouts and ${state.allT.length} trades${state.cloudOn ? " from this device and the cloud" : " from this device"}. Download a backup first if you might want it back.`, "Delete forever"))) return;
   const u = state.user;
   if(state.cloudOn){ try { clearTimeout(pushTimer); await cloud.remove(); } catch(ex){ return $("#prErr").textContent = "Couldn't delete the cloud copy: " + ex.message; } }
   state.key = null; // stop any pending save
@@ -3214,8 +3310,12 @@ function openPerson(p, countryKey){
   const v = (id, val) => $(id).value = val || "";
   v("#pName", p && p.name); v("#pCountry", key && state.byKey.has(key) ? cname(key) : "");
   v("#pDate", p ? p.date : todayKey()); v("#pWhere", p && p.where);
-  v("#pEvent", p ? p.event : (state.profile.lastEvent || ""));
-  const evs = [...new Set([...state.people.map(x => x.event).filter(Boolean), ...EVENT_PRESETS])];
+  const pb = p ? bookOf(p) : addBook(), pbk = bookById(pb);
+  $("#pBook").innerHTML = state.books.map(b => `<option value="${esc(b.id)}">${b.icon} ${esc(b.name)}</option>`).join("");
+  $("#pBook").value = pb;
+  const lastHere = state.allP.filter(x => bookOf(x) === pb && x.event).sort((a, b) => (b.created || 0) - (a.created || 0))[0];
+  v("#pEvent", p ? p.event : (pbk && pbk.event) || (lastHere && lastHere.event) || "");
+  const evs = [...new Set([...state.allP.map(x => x.event).filter(Boolean), ...EVENT_PRESETS])];
   $("#eventList").innerHTML = evs.map(e => `<option value="${esc(e)}">`).join("");
   v("#pInsta", p && p.insta); v("#pSnap", p && p.snap); v("#pContact", p && p.contact);
   v("#pLang", p && p.lang); v("#pHello", p && p.hello); v("#pNotes", p && p.notes);
@@ -3229,6 +3329,10 @@ $("#pPhoto").onchange = async () => {
   if(!f) return;
   try { state.photo = await shrinkPhoto(f); renderPhotoPrev(); }
   catch(e){ $("#pErr").textContent = "Couldn't read that image — try a JPG or PNG."; }
+};
+$("#pBook").onchange = () => {
+  const b = bookById($("#pBook").value), cur = $("#pEvent").value.trim();
+  if(b && b.event && (!cur || state.books.some(x => x.event === cur))) $("#pEvent").value = b.event;
 };
 $("#pPhotoDel").onclick = () => { state.photo = null; renderPhotoPrev(); };
 function shrinkPhoto(file){
@@ -3251,13 +3355,15 @@ $("#personForm").addEventListener("submit", e => {
   const name = $("#pName").value.trim(), info = resolveCountry($("#pCountry").value);
   if(!name) return $("#pErr").textContent = "Add their name.";
   if(!info) return $("#pErr").textContent = "Pick one of the Scout nations from the list.";
-  const prev = state.editing ? state.people.find(x => x.id === state.editing) : null;
+  const prev = state.editing ? state.allP.find(x => x.id === state.editing) : null;
   const g = id => $(id).value.trim();
-  const p = { id: prev ? prev.id : newId(), name, country: info.key, date: $("#pDate").value || "", where: g("#pWhere"),
+  const p = { book: bookById($("#pBook").value) ? $("#pBook").value : addBook(), id: prev ? prev.id : newId(), name, country: info.key, date: $("#pDate").value || "", where: g("#pWhere"),
     event: g("#pEvent"), insta: g("#pInsta"), snap: g("#pSnap"), contact: g("#pContact"), lang: g("#pLang"), hello: g("#pHello"),
     tags: [...state.tagSel], best: $("#pBest").checked, photo: state.photo || "", notes: g("#pNotes"), created: prev ? prev.created : Date.now(), edited: Date.now() };
-  const firstFrom = !state.people.some(x => x.country === info.key && x.id !== p.id);
-  if(prev) state.people[state.people.indexOf(prev)] = p; else state.people.push(p);
+  const firstFrom = !state.allP.some(x => x.country === info.key && x.id !== p.id && bookOf(x) === p.book);
+  if(prev) state.allP[state.allP.indexOf(prev)] = p; else state.allP.push(p);
+  if(prev) state.allT.forEach(t => { if(t.with === p.id && t.book !== p.book){ t.book = p.book; t.edited = Date.now(); } });
+  if(!inView(p)){ const bk = bookById(p.book); setTimeout(() => toast(`Saved to ${bk.icon} ${bk.name}`, "Open it", () => openBook(p.book)), 1400); }
   if(p.event) state.profile.lastEvent = p.event;
   // wishlist fulfilled
   const wi = state.wish.indexOf(info.key); const wishHit = wi >= 0 && firstFrom; if(wishHit) state.wish.splice(wi, 1);
@@ -3270,12 +3376,84 @@ $("#personForm").addEventListener("submit", e => {
   render();
 });
 $("#pDelete").onclick = () => {
-  const p = state.people.find(x => x.id === state.editing);
+  const p = state.allP.find(x => x.id === state.editing);
   if(!p) return;
-  state.people = state.people.filter(x => x !== p);
+  state.allP = state.allP.filter(x => x !== p);
   state.gone[p.id] = Date.now();
   save(); render(); close("#personModal");
-  toast(`Removed ${p.name}`, "Undo", () => { delete state.gone[p.id]; p.edited = Date.now(); state.people.push(p); save(); render(); });
+  toast(`Removed ${p.name}`, "Undo", () => { delete state.gone[p.id]; p.edited = Date.now(); state.allP.push(p); save(); render(); });
+};
+
+/* ---------- passport shelf ---------- */
+function renderShelf(){
+  const el = $("#shelf");
+  if(!state.user){ el.hidden = true; el.innerHTML = ""; return; }
+  el.hidden = false;
+  const n = id => state.allP.filter(p => bookOf(p) === id).length;
+  const nc = id => new Set(state.allP.filter(p => bookOf(p) === id && state.byKey.has(p.country)).map(p => p.country)).size;
+  const books = state.books.map(b => `<button type="button" class="book ${state.book === b.id ? "on" : ""}" data-book="${esc(b.id)}" style="--bc:${b.color}" title="Open ${esc(b.name)}">
+      <span class="bi">${b.icon}</span><span><b>${esc(b.name)}</b><small>${n(b.id)} scout${n(b.id) === 1 ? "" : "s"} · ${nc(b.id)} countr${nc(b.id) === 1 ? "y" : "ies"}</small></span>
+      ${state.book === b.id ? `<span class="edit" data-edit="${esc(b.id)}" title="Edit passport" role="button" aria-label="Edit passport">✏️</span>` : ""}</button>`).join("");
+  const all = state.books.length > 1 ? `<button type="button" class="book all ${state.book === "all" ? "on" : ""}" data-book="all" style="background:linear-gradient(135deg,#ff8a00,#ff4d6d 35%,#8b5cf6 65%,#1fa8f5)">
+      <span class="bi">📚</span><span><b>All passports</b><small>${state.allP.length} scout${state.allP.length === 1 ? "" : "s"} · ${statsAllCountries()} countr${statsAllCountries() === 1 ? "y" : "ies"}</small></span></button>` : "";
+  el.innerHTML = books + all + `<button type="button" class="book add" id="bookNew">＋ New passport</button>`;
+}
+function statsAllCountries(){ return new Set(state.allP.filter(p => state.byKey.has(p.country)).map(p => p.country)).size; }
+function openBook(id){
+  if(state.book === id) return;
+  state.book = id;
+  try { localStorage.setItem("jp:book:" + state.user, id); } catch(e){}
+  state.selected = null; state.search = ""; $("#search").value = ""; showCountryView(false);
+  sfx("save"); render();
+  const b = bookById(id); toast(id === "all" ? "📚 Showing every passport" : `${b.icon} Opened ${b.name}`);
+}
+$("#shelf").addEventListener("click", e => {
+  const ed = e.target.closest("[data-edit]"); if(ed){ e.stopPropagation(); return editBook(bookById(ed.dataset.edit)); }
+  if(e.target.closest("#bookNew")) return editBook(null);
+  const b = e.target.closest("[data-book]"); if(b) openBook(b.dataset.book);
+});
+let bkPick = { icon: BOOK_ICONS[0], color: BOOK_COLORS[0] };
+function renderBookPick(){
+  $("#bkIcons").innerHTML = BOOK_ICONS.map(i => `<button type="button" data-i="${i}" class="${bkPick.icon === i ? "on" : ""}">${i}</button>`).join("");
+  $("#bkColors").innerHTML = BOOK_COLORS.map(c => `<button type="button" data-c="${c}" class="${bkPick.color === c ? "on" : ""}" style="background:${c}" aria-label="Colour ${c}"></button>`).join("");
+}
+$("#bkIcons").onclick = e => { const b = e.target.closest("[data-i]"); if(b){ bkPick.icon = b.dataset.i; renderBookPick(); } };
+$("#bkColors").onclick = e => { const b = e.target.closest("[data-c]"); if(b){ bkPick.color = b.dataset.c; renderBookPick(); } };
+function editBook(b){
+  if(!state.user) return showAuth();
+  state.editingBook = b ? b.id : null;
+  bkPick = { icon: b ? b.icon : BOOK_ICONS[(state.books.length * 5) % BOOK_ICONS.length], color: b ? b.color : BOOK_COLORS[state.books.length % BOOK_COLORS.length] };
+  $("#bkTitle").textContent = b ? "Edit passport" : "New passport";
+  $("#bkName").value = b ? b.name : ""; $("#bkEvent").value = b ? b.event || "" : "";
+  $("#eventList").innerHTML = [...new Set([...state.allP.map(x => x.event).filter(Boolean), ...EVENT_PRESETS])].map(e => `<option value="${esc(e)}">`).join("");
+  $("#bkErr").textContent = ""; $("#bkDelete").hidden = !b || state.books.length < 2;
+  renderBookPick(); open("#bookModal"); $("#bkName").focus();
+}
+$("#bookForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const name = $("#bkName").value.trim();
+  if(!name) return $("#bkErr").textContent = "Give your passport a name.";
+  if(state.books.length >= 20 && !state.editingBook) return $("#bkErr").textContent = "That's a lot of passports! 20 is the limit.";
+  const prev = state.editingBook ? bookById(state.editingBook) : null;
+  const b = cleanBook({ id: prev ? prev.id : newId("b"), name, icon: bkPick.icon, color: bkPick.color, event: $("#bkEvent").value.trim(), created: prev ? prev.created : Date.now(), edited: Date.now() });
+  if(prev) state.books[state.books.indexOf(prev)] = b; else state.books.push(b);
+  save(); close("#bookModal");
+  if(!prev){ state.book = ""; openBook(b.id); confetti(60); } else { render(); toast("Passport saved"); }
+});
+$("#bkDelete").onclick = async () => {
+  const b = bookById(state.editingBook); if(!b || state.books.length < 2) return;
+  const ps = state.allP.filter(p => bookOf(p) === b.id), ts = state.allT.filter(t => bookOf(t) === b.id);
+  const rest = state.books.filter(x => x !== b), dest = rest[0];
+  let mode = "move";
+  if(ps.length || ts.length){
+    close("#bookModal");
+    if(!(await confirmBox(`Delete ${b.name}?`, `It has ${ps.length} scouts and ${ts.length} trades. They'll be moved into ${dest.icon} ${dest.name} so nothing is lost. Your awards stay unlocked.`, "Delete passport"))) return;
+  } else if(!(await confirmBox(`Delete ${b.name}?`, "This passport is empty.", "Delete passport"))) return;
+  const now = Date.now();
+  [...ps, ...ts].forEach(x => { x.book = dest.id; x.edited = now; });
+  state.books = rest; state.gone[b.id] = now;
+  if(state.book === b.id){ state.book = ""; openBook(dest.id); }
+  save(); close("#bookModal"); render(); toast(`Deleted ${b.name}`);
 };
 
 /* backup — always encrypted with the account password */
@@ -3317,17 +3495,18 @@ function cleanPerson(p){
     event: str(p.event, 80), insta: str(p.insta, 60), snap: str(p.snap, 60), contact: str(p.contact, 120), lang: str(p.lang, 40), hello: str(p.hello, 40),
     tags: Array.isArray(p.tags) ? p.tags.filter(t => TAG_LABEL[t]) : [], best: !!p.best,
     photo: typeof p.photo === "string" && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(p.photo) && p.photo.length < 200000 ? p.photo : "",
-    notes: str(p.notes, 600), created: Number(p.created) || Date.now(), edited: Number(p.edited) || 0, ...(p.trade ? { trade: str(p.trade, 120) } : {}) };
+    book: str(p.book, 40), notes: str(p.notes, 600), created: Number(p.created) || Date.now(), edited: Number(p.edited) || 0, ...(p.trade ? { trade: str(p.trade, 120) } : {}) };
 }
 function cleanTrade(t){
   return { id: /^[A-Za-z0-9_-]{1,40}$/.test(t.id) ? t.id : newId("t"), gave: str(t.gave, 80), got: str(t.got, 80), cat: TRADE_CATS.includes(t.cat) ? t.cat : TRADE_CATS[6],
-    with: str(t.with, 40), country: state.byKey.has(t.country) ? t.country : "", date: str(t.date, 10), created: Number(t.created) || Date.now(), edited: Number(t.edited) || 0 };
+    book: str(t.book, 40), with: str(t.with, 40), country: state.byKey.has(t.country) ? t.country : "", date: str(t.date, 10), created: Number(t.created) || Date.now(), edited: Number(t.edited) || 0 };
 }
 function cleanData(d){
   d = d && typeof d === "object" ? d : {};
   const prof = d.profile && typeof d.profile === "object" ? d.profile : {};
   const quests = {}; if(d.quests && typeof d.quests === "object") for(const [day, c] of Object.entries(d.quests)) if(/^\d{4}-\d\d-\d\d$/.test(day) && state.byKey.has(c)) quests[day] = c;
-  return { v: 4, profile: { name: str(prof.name, 60), home: state.byKey.has(prof.home) ? prof.home : "", troop: str(prof.troop, 80), lastEvent: str(prof.lastEvent, 80), evMig: prof.evMig ? 1 : 0, issued: Number(prof.issued) || 0 },
+  return { v: 4, profile: { name: str(prof.name, 60), home: state.byKey.has(prof.home) ? prof.home : "", troop: str(prof.troop, 80), lastEvent: str(prof.lastEvent, 80), evMig: prof.evMig ? 1 : 0, bookMig: prof.bookMig ? 1 : 0, issued: Number(prof.issued) || 0 },
+    books: Array.isArray(d.books) ? d.books.filter(b => b && b.id).map(cleanBook) : [],
     people: Array.isArray(d.people) ? d.people.filter(p => p && p.name && state.byKey.has(p.country)).map(cleanPerson) : [],
     trades: Array.isArray(d.trades) ? d.trades.filter(t => t && t.got).map(cleanTrade) : [],
     wish: Array.isArray(d.wish) ? d.wish.filter(k2 => state.byKey.has(k2)) : [], quests, qpick: {}, unlocked: {} };
@@ -3350,9 +3529,10 @@ $("#bImport").onclick = () => busy($("#bImport"), "Decrypting…", async () => {
   }
   data = cleanData(data);
   if(state.user === u){
-    const haveP = new Set(state.people.map(p => p.id)), haveT = new Set(state.trades.map(t => t.id));
+    const haveP = new Set(state.allP.map(p => p.id)), haveT = new Set(state.allT.map(t => t.id));
     const addP = data.people.filter(p => !haveP.has(p.id)), addT = data.trades.filter(t => !haveT.has(t.id));
-    state.people.push(...addP); state.trades.push(...addT);
+    data.books.forEach(b => { if(!bookById(b.id)) state.books.push(b); });
+    state.allP.push(...addP); state.allT.push(...addT);
     data.wish.forEach(k2 => { if(!state.wish.includes(k2)) state.wish.push(k2); });
     Object.assign(state.quests, data.quests);
     await save(); close("#backupModal"); checkAwards(); render();
@@ -3373,7 +3553,7 @@ $("#bImport").onclick = () => busy($("#bImport"), "Decrypting…", async () => {
 /* map image for sharing */
 $("#mImage").onclick = () => {
   $("#menu").hidden = true;
-  const s = stats(), xp = xpOf(s), { cur } = rankOf(xp);
+  const s = stats(), xp = xpOf(statsAll()), { cur } = rankOf(xp);
   const Wd = 1600, Ht = 1000, canvas = document.createElement("canvas");
   canvas.width = Wd; canvas.height = Ht;
   const ctx = canvas.getContext("2d");
